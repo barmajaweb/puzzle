@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Jigsaw Puzzle — بقطع حقيقية</title>
+<style>
+  :root{
+    --bg1: #0f2027;
+    --bg2: #2c5364;
+    --card: #ffffff;
+    --accent: #ff7a59;
+    --glass: rgba(255,255,255,0.06);
+    --frame-bg: rgba(255,255,255,0.05);
+    --frame-border: rgba(255,255,255,0.15);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    font-family: "Cairo", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: linear-gradient(135deg, var(--bg1), var(--bg2));
+    color:#111;
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding:28px;
+    gap:20px;
+  }
+
+  /* SIDEBAR */
+  .panel{
+    width:320px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+    border-radius:14px;
+    padding:18px;
+    color:#f8f4f4;
+    box-shadow:0 8px 30px rgba(2,6,23,0.6);
+    border:1px solid rgba(255,255,255,0.04);
+  }
+  .panel h2{ margin:0 0 8px 0; font-size:20px; }
+  .row{ display:flex; gap:8px; margin-top:10px; align-items:center; }
+  label{ font-size:13px; color:#e6eef8; }
+  input[type="file"]{ color:transparent; }
+  select, input[type="number"], button{
+    width:100%;
+    padding:8px 10px;
+    border-radius:8px;
+    border: none;
+    font-size:14px;
+  }
+  .controls-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+
+  button.primary{
+    background:linear-gradient(90deg,var(--accent), #ffa07a);
+    color:#111;
+    font-weight:700;
+    border-radius:10px;
+    border: none;
+    padding:10px;
+    cursor:pointer;
+    box-shadow: 0 6px 18px rgba(255,122,89,0.18);
+  }
+  button.ghost{
+    background: transparent;
+    border:1px solid rgba(255,255,255,0.08);
+    color:#eaf6ff;
+    cursor:pointer;
+    padding:8px;
+    border-radius:8px;
+  }
+
+  .small { font-size:13px; color:#d5e9ff; }
+
+  /* صور مدمجة */
+  .image-gallery {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  
+  .image-option {
+    position: relative;
+    width: 100%;
+    height: 80px;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.3s ease;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  
+  .image-option:hover {
+    border-color: var(--accent);
+    transform: scale(1.02);
+  }
+  
+  .image-option.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 15px rgba(255,122,89,0.3);
+  }
+  
+  .image-option .overlay {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(transparent, rgba(199, 42, 42, 0.7));
+    color: white;
+    padding: 8px;
+    font-size: 11px;
+    text-align: center;
+  }
+
+  /* BOARD */
+  .stage {
+    background: linear-gradient(180deg,#5394de0f, #fff);
+    border-radius:14px;
+    padding:16px;
+    box-shadow: 0 18px 60px rgba(2,6,23,0.65);
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    align-items:center;
+  }
+
+  .meta {
+    display:flex;
+    gap:12px;
+    align-items:center;
+    color:#fff;
+  }
+  .meta .box{
+    background:var(--glass);
+    padding:8px 12px;
+    border-radius:10px;
+    font-weight:700;
+    color:#fff;
+    min-width:90px;
+    text-align:center;
+  }
+
+  /* container board */
+  #boardWrap{
+    width:820px;
+    height:620px;
+    background: linear-gradient(180deg,#58595a, #444547);
+    border-radius:12px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+    overflow:hidden;
+    border:1px solid rgba(10,20,40,0.06);
+  }
+
+  #board{
+    width:760px;
+    height:560px;
+    background: url('') center/cover no-repeat;
+    border-radius:8px;
+    position:relative;
+    overflow:visible;
+  }
+
+  /* إطار مرجعي للقطع */
+  .puzzle-frame {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.3;
+    border-radius: 8px;
+    background: var(--frame-bg);
+    border: 2px solid var(--frame-border);
+    transition: opacity 0.3s ease;
+  }
+  
+  .puzzle-frame.visible {
+    opacity: 0.6;
+  }
+  
+  .frame-grid {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  
+  .frame-cell {
+    position: absolute;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.02);
+    border-radius: 2px;
+    transition: all 0.3s ease;
+  }
+  
+  .frame-cell:hover {
+    background: rgba(255,122,89,0.1);
+    border-color: rgba(255,122,89,0.3);
+  }
+
+  .piece {
+    position:absolute;
+    touch-action:none;
+    user-select:none;
+    -webkit-user-drag:none;
+    will-change: transform, left, top;
+    transition: box-shadow .12s, transform .12s;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+    z-index: 10;
+  }
+  .piece.dragging { 
+    transform: scale(1.03); 
+    box-shadow: 0 8px 25px rgba(0,0,0,0.15); 
+    z-index: 9999;
+    filter: drop-shadow(0 6px 12px rgba(0,0,0,0.2));
+  }
+  
+  .piece.placed {
+    z-index: 5;
+  }
+
+  /* HUD */
+  .footerRow{ display:flex; gap:12px; align-items:center; justify-content:center; margin-top:8px; }
+  .hint { font-size:13px; color:#0e2540; }
+
+  /* Toggle button للإطار */
+  .frame-toggle {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: var(--glass);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: #fff;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    z-index: 100;
+    transition: all 0.3s ease;
+  }
+  
+  .frame-toggle:hover {
+    background: rgba(255,122,89,0.2);
+    border-color: var(--accent);
+  }
+
+  /* responsive */
+  @media (max-width:1150px){
+    body{ padding:18px; flex-direction:column; align-items:center; }
+    .panel{ width:92%; max-width:420px; }
+    #boardWrap{ width:92vw; height:60vh; }
+    #board{ width:88vw; height:54vh; }
+    .image-gallery { grid-template-columns: repeat(3, 1fr); }
+    .image-option { height: 60px; }
+  }
+
+</style>
+</head>
+<body>
+
+  <!-- SIDEBAR -->
+  <aside class="panel" aria-label="controls">
+    <h2>إعدادات البازل</h2>
+
+    <div class="row">
+      <label class="small">اختر صورة من المعرض</label>
+    </div>
+    <div class="image-gallery" id="imageGallery">
+      <!-- سيتم ملؤها بـ JavaScript -->
+    </div>
+
+    <div class="row" style="margin-top:12px;">
+      <label class="small">أو ارفع صورة من جهازك</label>
+    </div>
+    <div class="row">
+      <input id="fileInput" type="file" accept="image/*" />
+    </div>
+
+    <div class="controls-grid">
+      <div>
+        <label class="small">حجم البازل</label>
+        <select id="gridSize">
+          <option value="3">3 × 3 (سهل جداً)</option>
+          <option value="4" selected>4 × 4 (سهل)</option>
+          <option value="5">5 × 5 (متوسط)</option>
+          <option value="6">6 × 6 (متوسط صعب)</option>
+          <option value="7">7 × 7 (صعب)</option>
+          <option value="8">8 × 8 (صعب جداً)</option>
+          <option value="9">9 × 9 (خبير)</option>
+          <option value="10">10 × 10 (احترافي)</option>
+        </select>
+      </div>
+      <div>
+        <label class="small">عتبة الالتصاق (px)</label>
+        <input id="snapThreshold" type="number" min="6" max="120" value="20" />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px;">
+      <button id="startBtn" class="primary">ابدأ اللعبة</button>
+      <button id="shuffleBtn" class="ghost" disabled>خلط</button>
+    </div>
+
+    <div class="row" style="margin-top:8px;">
+      <button id="resetBtn" class="ghost" disabled>إعادة الضبط</button>
+      <button id="downloadBtn" class="ghost" disabled>حفظ صورة كاملة</button>
+    </div>
+
+    <div style="margin-top:14px;">
+      <div class="small">الوقت: <span id="time">0</span> ثانية</div>
+      <div class="small">الحركات: <span id="moves">0</span></div>
+      <div class="small">القطع المركبة: <span id="placed">0</span> / <span id="total">0</span></div>
+    </div>
+
+    <div style="margin-top:12px;">
+      <div class="small">نصائح:</div>
+      <ul style="margin:6px 0 0 18px; color:#d9eefc; font-size:13px;">
+        <li>اسحب القطع بحرية وضعها في مكانها الصحيح.</li>
+        <li>عندما تقترب قطعة من موقعها الصحيح ستلتصق تلقائياً.</li>
+        <li>القطع بشكل حقيقي مع تبويبات وفجوات!</li>
+        <li>استخدم الإطار المرجعي لمعرفة مكان كل قطعة.</li>
+      </ul>
+    </div>
+  </aside>
+
+  <!-- STAGE -->
+  <main class="stage" aria-label="game stage">
+    <div class="meta">
+      <div class="box">🧩 Jigsaw Puzzle</div>
+      <div class="box" id="statusBox">جاهز</div>
+      <div class="box">حجم لوحة: <span id="gridText">4×4</span></div>
+    </div>
+
+    <div id="boardWrap">
+      <button class="frame-toggle" id="frameToggle">إظهار/إخفاء الإطار</button>
+      <div id="board" aria-label="board area">
+        <div class="puzzle-frame" id="puzzleFrame">
+          <div class="frame-grid" id="frameGrid"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footerRow">
+      <button id="hintBtn" class="ghost">عرض الصورة الأصلية مؤقتاً</button>
+      <button id="solveBtn" class="ghost">حل تلقائي (اختباري)</button>
+    </div>
+  </main>
+
+<script>
+/* Jigsaw Puzzle — بقطع حقيقية مع إطار مرجعي وصور مدمجة */
+
+(() => {
+  // صور مدمجة (URLs لصور مختلفة)
+  const defaultImages = [
+    {
+      url: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=300&fit=crop',
+      name: 'طبيعة جبلية'
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1541963463532-d68292c34d19?w=400&h=300&fit=crop',
+      name: 'زهور ملونة'
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=400&h=300&fit=crop',
+      name: 'شاطئ البحر'
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=400&h=300&fit=crop',
+      name: 'غابة خضراء'
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=400&h=300&fit=crop',
+      name: 'بحيرة هادئة'
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=400&h=300&fit=crop',
+      name: 'جسر في الطبيعة'
+    }
+  ];
+
+  // DOM elements
+  const fileInput = document.getElementById('fileInput');
+  const gridSizeEl = document.getElementById('gridSize');
+  const startBtn = document.getElementById('startBtn');
+  const shuffleBtn = document.getElementById('shuffleBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const board = document.getElementById('board');
+  const statusBox = document.getElementById('statusBox');
+  const timeEl = document.getElementById('time');
+  const movesEl = document.getElementById('moves');
+  const placedEl = document.getElementById('placed');
+  const totalEl = document.getElementById('total');
+  const snapThresholdEl = document.getElementById('snapThreshold');
+  const gridText = document.getElementById('gridText');
+  const hintBtn = document.getElementById('hintBtn');
+  const solveBtn = document.getElementById('solveBtn');
+  const imageGallery = document.getElementById('imageGallery');
+  const puzzleFrame = document.getElementById('puzzleFrame');
+  const frameGrid = document.getElementById('frameGrid');
+  const frameToggle = document.getElementById('frameToggle');
+
+  // state
+  let imgFile = null;
+  let img = new Image();
+  let pieces = [];
+  let cols = 4, rows = 4;
+  let timer = null, seconds = 0;
+  let moves = 0;
+  let placedCount = 0;
+  let idCounter = 0;
+  let boardRectCache = null;
+  let tabPattern = null;
+  let selectedImageIndex = -1;
+  let frameVisible = true;
+
+  const DPR = Math.max(1, window.devicePixelRatio || 1);
+
+  // Helper functions
+  function setStatus(txt){ statusBox.textContent = txt; }
+  function resetStats(){ clearInterval(timer); seconds = 0; moves = 0; placedCount = 0; timeEl.textContent = '0'; movesEl.textContent = '0'; placedEl.textContent = '0'; }
+  function startTimer(){ clearInterval(timer); timer = setInterval(()=> { seconds++; timeEl.textContent = seconds; }, 1000); }
+
+  // إنشاء معرض الصور
+  function createImageGallery() {
+    imageGallery.innerHTML = '';
+    defaultImages.forEach((imgData, index) => {
+      const option = document.createElement('div');
+      option.className = 'image-option';
+      option.style.backgroundImage = `url(${imgData.url})`;
+      option.dataset.index = index;
+      
+      const overlay = document.createElement('div');
+      overlay.className = 'overlay';
+      overlay.textContent = imgData.name;
+      option.appendChild(overlay);
+      
+      option.addEventListener('click', () => selectImage(index));
+      imageGallery.appendChild(option);
+    });
+  }
+
+  // اختيار صورة من المعرض
+  function selectImage(index) {
+    // إزالة التحديد السابق
+    document.querySelectorAll('.image-option').forEach(opt => opt.classList.remove('selected'));
+    
+    // تحديد الصورة الجديدة
+    const selectedOption = document.querySelector(`.image-option[data-index="${index}"]`);
+    selectedOption.classList.add('selected');
+    
+    selectedImageIndex = index;
+    const imgData = defaultImages[index];
+    
+    img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      setStatus('الصورة جاهزة — اضغط ابدأ اللعبة');
+      downloadBtn.disabled = false;
+    };
+    img.onerror = () => {
+      alert('فشل تحميل الصورة. جرب صورة أخرى.');
+      selectedOption.classList.remove('selected');
+      selectedImageIndex = -1;
+    };
+    img.src = imgData.url;
+    
+    // مسح اختيار الملف
+    fileInput.value = '';
+    imgFile = null;
+  }
+
+  // إنشاء الإطار المرجعي
+  function createPuzzleFrame() {
+    frameGrid.innerHTML = '';
+    
+    if (cols <= 0 || rows <= 0) return;
+    
+    const boardW = board.clientWidth;
+    const boardH = board.clientHeight;
+    const scale = Math.min(boardW / img.width, boardH / img.height);
+    const imgDrawW = Math.round(img.width * scale);
+    const imgDrawH = Math.round(img.height * scale);
+    const offsetX = Math.round((boardW - imgDrawW) / 2);
+    const offsetY = Math.round((boardH - imgDrawH) / 2);
+    
+    const cellW = imgDrawW / cols;
+    const cellH = imgDrawH / rows;
+    
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'frame-cell';
+        cell.style.left = (offsetX + c * cellW) + 'px';
+        cell.style.top = (offsetY + r * cellH) + 'px';
+        cell.style.width = cellW + 'px';
+        cell.style.height = cellH + 'px';
+        
+        // إضافة رقم الخلية للمساعدة
+        const label = document.createElement('div');
+        label.style.position = 'absolute';
+        label.style.top = '2px';
+        label.style.left = '2px';
+        label.style.fontSize = '10px';
+        label.style.color = 'rgba(255,255,255,0.5)';
+        label.style.fontWeight = 'bold';
+        label.textContent = `${r + 1}-${c + 1}`;
+        cell.appendChild(label);
+        
+        frameGrid.appendChild(cell);
+      }
+    }
+  }
+
+  // تبديل ظهور الإطار
+  function toggleFrame() {
+    frameVisible = !frameVisible;
+    if (frameVisible) {
+      puzzleFrame.classList.add('visible');
+      frameToggle.textContent = 'إخفاء الإطار';
+    } else {
+      puzzleFrame.classList.remove('visible');
+      frameToggle.textContent = 'إظهار الإطار';
+    }
+  }
+
+  // توليد نمط التبويبات
+  function generateTabPattern(rows, cols) {
+    const horizontalTabs = [];
+    const verticalTabs = [];
+    
+    for (let r = 0; r < rows - 1; r++) {
+      horizontalTabs[r] = [];
+      for (let c = 0; c < cols; c++) {
+        horizontalTabs[r][c] = Math.random() > 0.5;
+      }
+    }
+    
+    for (let r = 0; r < rows; r++) {
+      verticalTabs[r] = [];
+      for (let c = 0; c < cols - 1; c++) {
+        verticalTabs[r][c] = Math.random() > 0.5;
+      }
+    }
+    
+    return { horizontalTabs, verticalTabs };
+  }
+
+  // إنشاء شكل القطعة
+  function createPuzzlePiece(ctx, w, h, tabs) {
+    const tabSize = Math.min(w, h) * 0.18;
+    const tabCurve = tabSize * 0.7;
+    
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    
+    // الحافة العلوية
+    if (tabs.top === null) {
+      ctx.lineTo(w, 0);
+    } else {
+      const midX = w / 2;
+      ctx.lineTo(midX - tabSize/2, 0);
+      
+      if (tabs.top) {
+        ctx.quadraticCurveTo(midX - tabSize/3, -tabCurve, midX, -tabCurve);
+        ctx.quadraticCurveTo(midX + tabSize/3, -tabCurve, midX + tabSize/2, 0);
+      } else {
+        ctx.quadraticCurveTo(midX - tabSize/3, tabCurve, midX, tabCurve);
+        ctx.quadraticCurveTo(midX + tabSize/3, tabCurve, midX + tabSize/2, 0);
+      }
+      ctx.lineTo(w, 0);
+    }
+    
+    // الحافة اليمنى
+    if (tabs.right === null) {
+      ctx.lineTo(w, h);
+    } else {
+      const midY = h / 2;
+      ctx.lineTo(w, midY - tabSize/2);
+      
+      if (tabs.right) {
+        ctx.quadraticCurveTo(w + tabCurve, midY - tabSize/3, w + tabCurve, midY);
+        ctx.quadraticCurveTo(w + tabCurve, midY + tabSize/3, w, midY + tabSize/2);
+      } else {
+        ctx.quadraticCurveTo(w - tabCurve, midY - tabSize/3, w - tabCurve, midY);
+        ctx.quadraticCurveTo(w - tabCurve, midY + tabSize/3, w, midY + tabSize/2);
+      }
+      ctx.lineTo(w, h);
+    }
+    
+    // الحافة السفلى
+    if (tabs.bottom === null) {
+      ctx.lineTo(0, h);
+    } else {
+      const midX = w / 2;
+      ctx.lineTo(midX + tabSize/2, h);
+      
+      if (tabs.bottom) {
+        ctx.quadraticCurveTo(midX + tabSize/3, h + tabCurve, midX, h + tabCurve);
+        ctx.quadraticCurveTo(midX - tabSize/3, h + tabCurve, midX - tabSize/2, h);
+      } else {
+        ctx.quadraticCurveTo(midX + tabSize/3, h - tabCurve, midX, h - tabCurve);
+        ctx.quadraticCurveTo(midX - tabSize/3, h - tabCurve, midX - tabSize/2, h);
+      }
+      ctx.lineTo(0, h);
+    }
+    
+    // الحافة اليسرى
+    if (tabs.left === null) {
+      ctx.closePath();
+    } else {
+      const midY = h / 2;
+      ctx.lineTo(0, midY + tabSize/2);
+      
+      if (tabs.left) {
+        ctx.quadraticCurveTo(-tabCurve, midY + tabSize/3, -tabCurve, midY);
+        ctx.quadraticCurveTo(-tabCurve, midY - tabSize/3, 0, midY - tabSize/2);
+      } else {
+        ctx.quadraticCurveTo(tabCurve, midY + tabSize/3, tabCurve, midY);
+        ctx.quadraticCurveTo(tabCurve, midY - tabSize/3, 0, midY - tabSize/2);
+      }
+      ctx.closePath();
+    }
+  }
+
+  // Event listeners
+  fileInput.addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    
+    // مسح اختيار الصور المدمجة
+    document.querySelectorAll('.image-option').forEach(opt => opt.classList.remove('selected'));
+    selectedImageIndex = -1;
+    
+    imgFile = f;
+    const url = URL.createObjectURL(f);
+    img = new Image();
+    img.onload = () => {
+      setStatus('الصورة جاهزة — اضغط ابدأ اللعبة');
+      downloadBtn.disabled = false;
+    };
+    img.onerror = () => alert('فشل تحميل الصورة. جرب صورة أخرى.');
+    img.src = url;
+  });
+
+  startBtn.addEventListener('click', () => {
+    if (!img || !img.src) { 
+      alert('اختار صورة أولاً من المعرض أو ارفع صورة من جهازك.'); 
+      return; 
+    }
+    cols = parseInt(gridSizeEl.value);
+    rows = cols;
+    gridText.textContent = `${cols}×${rows}`;
+    buildPuzzle();
+  });
+
+  shuffleBtn.addEventListener('click', () => {
+    shufflePieces();
+  });
+
+  resetBtn.addEventListener('click', () => {
+    resetAll();
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    downloadFullImage();
+  });
+
+  hintBtn.addEventListener('click', () => {
+    showHint();
+  });
+
+  solveBtn.addEventListener('click', () => {
+    solveAuto();
+  });
+
+  frameToggle.addEventListener('click', () => {
+    toggleFrame();
+  });
+
+  // بناء البازل
+  function buildPuzzle(){
+    clearBoard();
+    resetStats();
+    setStatus('جاري بناء البازل...');
+    boardRectCache = board.getBoundingClientRect();
+
+    tabPattern = generateTabPattern(rows, cols);
+
+    const boardW = board.clientWidth;
+    const boardH = board.clientHeight;
+    const scale = Math.min(boardW / img.width, boardH / img.height);
+    const imgDrawW = Math.round(img.width * scale);
+    const imgDrawH = Math.round(img.height * scale);
+    const offsetX = Math.round((boardW - imgDrawW) / 2);
+    const offsetY = Math.round((boardH - imgDrawH) / 2);
+
+    const pieceW = imgDrawW / cols;
+    const pieceH = imgDrawH / rows;
+
+    const tabSize = Math.min(pieceW, pieceH) * 0.18;
+    const canvasW = Math.round((pieceW + tabSize * 2) * DPR);
+    const canvasH = Math.round((pieceH + tabSize * 2) * DPR);
+
+    pieces = [];
+    const frag = document.createDocumentFragment();
+
+    for (let r=0; r<rows; r++){
+      for (let c=0; c<cols; c++){
+        const tabs = {
+          top: r === 0 ? null : tabPattern.horizontalTabs[r-1][c],
+          right: c === cols-1 ? null : tabPattern.verticalTabs[r][c],
+          bottom: r === rows-1 ? null : !tabPattern.horizontalTabs[r][c],
+          left: c === 0 ? null : !tabPattern.verticalTabs[r][c-1]
+        };
+
+        const canvas = document.createElement('canvas');
+        canvas.width = canvasW;
+        canvas.height = canvasH;
+        canvas.style.width = (pieceW + tabSize * 2) + 'px';
+        canvas.style.height = (pieceH + tabSize * 2) + 'px';
+        const ctx = canvas.getContext('2d');
+        ctx.scale(DPR, DPR);
+        
+        ctx.translate(tabSize, tabSize);
+
+        ctx.save();
+        createPuzzlePiece(ctx, pieceW, pieceH, tabs);
+        ctx.clip();
+
+        const srcX = Math.round(c * pieceW / scale);
+        const srcY = Math.round(r * pieceH / scale);
+        const srcW = Math.round(pieceW / scale);
+        const srcH = Math.round(pieceH / scale);
+
+        ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, pieceW, pieceH);
+        ctx.restore();
+
+        ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+        ctx.lineWidth = 1;
+        createPuzzlePiece(ctx, pieceW, pieceH, tabs);
+        ctx.stroke();
+
+        const imgEl = document.createElement('img');
+        imgEl.src = canvas.toDataURL();
+        imgEl.className = 'piece';
+        imgEl.style.width = (pieceW + tabSize * 2) + 'px';
+        imgEl.style.height = (pieceH + tabSize * 2) + 'px';
+        imgEl.dataset.row = r;
+        imgEl.dataset.col = c;
+        imgEl.dataset.correctX = offsetX + c*pieceW - tabSize;
+        imgEl.dataset.correctY = offsetY + r*pieceH - tabSize;
+        imgEl.dataset.pw = pieceW + tabSize * 2;
+        imgEl.dataset.ph = pieceH + tabSize * 2;
+        imgEl.dataset.id = idCounter++;
+
+        const maxX = board.clientWidth - (pieceW + tabSize * 2);
+        const maxY = board.clientHeight - (pieceH + tabSize * 2);
+        const randX = Math.random() * maxX;
+        const randY = Math.random() * maxY;
+
+        imgEl.style.left = randX + 'px';
+        imgEl.style.top = randY + 'px';
+
+        const meta = {
+          el: imgEl,
+          row: r, col: c,
+          correctX: parseFloat(imgEl.dataset.correctX),
+          correctY: parseFloat(imgEl.dataset.correctY),
+          placed: false,
+          w: pieceW + tabSize * 2,
+          h: pieceH + tabSize * 2,
+        };
+
+        pieces.push(meta);
+        frag.appendChild(imgEl);
+
+        attachDrag(imgEl, meta);
+      }
+    }
+
+    board.appendChild(frag);
+    
+    // إنشاء الإطار المرجعي
+    createPuzzleFrame();
+
+    totalEl.textContent = pieces.length;
+    placedEl.textContent = '0';
+    setStatus('جاهز — جرّ القطع وركّب الصورة');
+    shuffleBtn.disabled = false;
+    resetBtn.disabled = false;
+    startTimer();
+  }
+
+  // إرفاق وظائف السحب
+  function attachDrag(el, meta){
+    let offsetX=0, offsetY=0, startLeft=0, startTop=0;
+    let dragging = false;
+
+    const pointerDown = (ev) => {
+      ev.preventDefault();
+      dragging = true;
+      el.classList.add('dragging');
+      
+      el.style.zIndex = 9999;
+      
+      const rect = el.getBoundingClientRect();
+      const boardRect = board.getBoundingClientRect();
+      boardRectCache = boardRect;
+      offsetX = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left;
+      offsetY = (ev.touches ? ev.touches[0].clientY : ev.clientY) - rect.top;
+
+      startLeft = parseFloat(el.style.left) || 0;
+      startTop = parseFloat(el.style.top) || 0;
+
+      window.addEventListener('pointermove', pointerMove, {passive:false});
+      window.addEventListener('pointerup', pointerUp);
+      window.addEventListener('touchmove', pointerMove, {passive:false});
+      window.addEventListener('touchend', pointerUp);
+    };
+
+    const pointerMove = (ev) => {
+      if (!dragging) return;
+      ev.preventDefault();
+      const clientX = (ev.touches ? ev.touches[0].clientX : ev.clientX);
+      const clientY = (ev.touches ? ev.touches[0].clientY : ev.clientY);
+      const left = clientX - boardRectCache.left - offsetX;
+      const top = clientY - boardRectCache.top - offsetY;
+      el.style.left = left + 'px';
+      el.style.top = top + 'px';
+    };
+
+    const pointerUp = (ev) => {
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove('dragging');
+      el.style.zIndex = '';
+
+      window.removeEventListener('pointermove', pointerMove);
+      window.removeEventListener('pointerup', pointerUp);
+      window.removeEventListener('touchmove', pointerMove);
+      window.removeEventListener('touchend', pointerUp);
+
+      const newLeft = parseFloat(el.style.left) || 0;
+      const newTop = parseFloat(el.style.top) || 0;
+      if (Math.abs(newLeft - startLeft) > 2 || Math.abs(newTop - startTop) > 2){
+        moves++;
+        movesEl.textContent = moves;
+      }
+
+      trySnap(el, meta);
+    };
+
+    el.addEventListener('pointerdown', pointerDown);
+    el.addEventListener('touchstart', pointerDown, {passive:false});
+  }
+
+  // منطق الالتصاق
+  function trySnap(el, meta){
+    if (meta.placed) return;
+    const snapThreshold = Math.max(6, Math.min(120, parseInt(snapThresholdEl.value || 20)));
+    const left = parseFloat(el.style.left) || 0;
+    const top = parseFloat(el.style.top) || 0;
+    const dx = Math.abs(left - meta.correctX);
+    const dy = Math.abs(top - meta.correctY);
+    const dist = Math.sqrt(dx*dx + dy*dy);
+
+    if (dist <= snapThreshold) {
+      el.style.left = meta.correctX + 'px';
+      el.style.top = meta.correctY + 'px';
+      meta.placed = true;
+      el.classList.add('placed');
+      el.style.pointerEvents = 'none';
+      placedCount++;
+      placedEl.textContent = placedCount;
+      
+      // تأثير بصري عند الالتصاق
+      el.animate([
+        { transform: 'scale(1)', filter: 'brightness(1)' },
+        { transform: 'scale(1.05)', filter: 'brightness(1.2)' },
+        { transform: 'scale(1)', filter: 'brightness(1)' }
+      ], { duration: 200 });
+      
+      checkWin();
+    }
+  }
+
+  // خلط القطع
+  function shufflePieces(){
+    if (!pieces || pieces.length===0) return;
+    const boardW = board.clientWidth;
+    const boardH = board.clientHeight;
+    pieces.forEach((p,i) => {
+      p.placed = false;
+      p.el.classList.remove('placed');
+      p.el.style.pointerEvents = '';
+      const x = Math.random() * (boardW - p.w);
+      const y = Math.random() * (boardH - p.h);
+      p.el.style.left = x + 'px';
+      p.el.style.top = y + 'px';
+    });
+    placedCount = 0;
+    placedEl.textContent = placedCount;
+    moves = 0;
+    movesEl.textContent = moves;
+    setStatus('تم الخلط — ابدأ اللعب!');
+  }
+
+  // فحص الفوز
+  function checkWin(){
+    const all = pieces.every(p => p.placed);
+    if (all) {
+      clearInterval(timer);
+      setStatus('مبروك! أكملت البازل 🎉');
+      
+      // إخفاء الإطار عند الانتهاء
+      puzzleFrame.style.opacity = '0';
+      
+      // تأثير احتفالي
+      board.animate([
+        {filter:'brightness(1)', transform: 'scale(1)'}, 
+        {filter:'brightness(1.1)', transform: 'scale(1.01)'}, 
+        {filter:'brightness(1)', transform: 'scale(1)'}
+      ], {duration:800, iterations:2});
+      
+      // إضافة تأثير الألعاب النارية البسيط
+      createCelebration();
+    }
+  }
+
+  // تأثير احتفالي
+  function createCelebration() {
+    const colors = ['#ff7a59', '#ffa07a', '#ff6b6b', '#4ecdc4', '#45b7d1'];
+    for (let i = 0; i < 20; i++) {
+      setTimeout(() => {
+        const confetti = document.createElement('div');
+        confetti.style.position = 'absolute';
+        confetti.style.width = '6px';
+        confetti.style.height = '6px';
+        confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.left = Math.random() * board.clientWidth + 'px';
+        confetti.style.top = '0px';
+        confetti.style.borderRadius = '50%';
+        confetti.style.pointerEvents = 'none';
+        confetti.style.zIndex = '10000';
+        board.appendChild(confetti);
+        
+        confetti.animate([
+          { transform: 'translateY(0px) rotate(0deg)', opacity: 1 },
+          { transform: `translateY(${board.clientHeight}px) rotate(360deg)`, opacity: 0 }
+        ], {
+          duration: 2000 + Math.random() * 1000,
+          easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'
+        }).onfinish = () => confetti.remove();
+      }, i * 100);
+    }
+  }
+
+  // مسح اللوحة
+  function clearBoard(){
+    while (board.firstChild && board.firstChild !== puzzleFrame) {
+      board.removeChild(board.firstChild);
+    }
+    pieces = [];
+    idCounter = 0;
+    shuffleBtn.disabled = true;
+    resetBtn.disabled = true;
+    downloadBtn.disabled = false;
+    puzzleFrame.style.opacity = '';
+    frameGrid.innerHTML = '';
+    setStatus('...');
+  }
+
+  // إعادة ضبط الكل
+  function resetAll(){
+    clearInterval(timer);
+    clearBoard();
+    resetStats();
+    setStatus('تم إعادة الضبط.');
+  }
+
+  // تحميل الصورة المكتملة
+  function downloadFullImage(){
+    if (!pieces || pieces.length===0) {
+      alert('لا يوجد بازل جاهز للحفظ.');
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    const w = board.clientWidth;
+    const h = board.clientHeight;
+    canvas.width = w * DPR;
+    canvas.height = h * DPR;
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.scale(DPR, DPR);
+    
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0,0,w,h);
+    
+    const domPieces = Array.from(board.querySelectorAll('.piece'));
+    domPieces.forEach(dom => {
+      const imgEl = dom;
+      const left = parseFloat(imgEl.style.left) || 0;
+      const top = parseFloat(imgEl.style.top) || 0;
+      const sw = parseFloat(imgEl.style.width) || imgEl.naturalWidth;
+      const sh = parseFloat(imgEl.style.height) || imgEl.naturalHeight;
+      ctx.drawImage(imgEl, left, top, sw, sh);
+    });
+    
+    const data = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = data;
+    a.download = 'puzzle_result.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // عرض التلميح
+  function showHint(){
+    if (!img || !img.src) return;
+    const overlay = document.createElement('div');
+    overlay.style.position = 'absolute';
+    overlay.style.left = '0';
+    overlay.style.top = '0';
+    overlay.style.width = '100%';
+    overlay.style.height = '100%';
+    overlay.style.backgroundImage = `url(${img.src})`;
+    overlay.style.backgroundSize = 'contain';
+    overlay.style.backgroundRepeat = 'no-repeat';
+    overlay.style.backgroundPosition = 'center';
+    overlay.style.opacity = '0.92';
+    overlay.style.zIndex = '6000';
+    overlay.style.borderRadius = '8px';
+    board.appendChild(overlay);
+    setTimeout(()=> {
+      overlay.style.transition = 'opacity .6s';
+      overlay.style.opacity = '0';
+      setTimeout(()=> overlay.remove(), 650);
+    }, 900);
+  }
+
+  // حل تلقائي
+  function solveAuto(){
+    pieces.forEach(p => {
+      p.el.style.left = p.correctX + 'px';
+      p.el.style.top = p.correctY + 'px';
+      p.el.style.pointerEvents = 'none';
+      p.el.classList.add('placed');
+      p.placed = true;
+    });
+    placedCount = pieces.length;
+    placedEl.textContent = placedCount;
+    moves = pieces.length;
+    movesEl.textContent = moves;
+    clearInterval(timer);
+    setStatus('تم الحل تلقائياً (اختباري).');
+  }
+
+  // اختصارات لوحة المفاتيح
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'h' || e.key === 'ح') showHint();
+    if (e.key === 's' || e.key === 'س') shufflePieces();
+    if (e.key === 'r' || e.key === 'ر') resetAll();
+    if (e.key === 'f' || e.key === 'ف') toggleFrame();
+  });
+
+  // التهيئة
+  createImageGallery();
+  setStatus('اختر صورة من المعرض أو ارفع صورة واضغط ابدأ للانطلاق');
+  resetStats();
+
+})();
+</script>
+</body>
+</html>
